@@ -1,6 +1,8 @@
+using System;
 using System.Threading.Tasks;
 using System.Windows;
 using Cvte.EasiNote;
+using Cvte.IO;
 
 namespace FloatingX;
 
@@ -8,18 +10,30 @@ internal sealed class Program : dotnetCampus.EasiPlugins.EasiPlugin
 {
     protected override async Task OnRunningAsync()
     {
-        // 授课 Shell 通过 GoToDesktopMode 把桌面批注交给 Cloud 进程。
-        if (EN.CommandOptions.IsCloud)
+        try
         {
-            await Application.Current.Dispatcher.InvokeAsync(() =>
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher == null)
             {
-                DesktopToolbar.Register(BlankWhiteboard.Register());
-            });
+                return;
+            }
+
+            // 授课 Shell 通过 GoToDesktopMode 把桌面批注交给 Cloud 进程。
+            if (EN.CommandOptions.IsCloud)
+            {
+                await dispatcher.InvokeAsync(() =>
+                {
+                    DesktopToolbar.Register(BlankWhiteboard.Register());
+                });
+            }
+            else
+            {
+                await dispatcher.InvokeAsync(DisplaySettingsEntry.Register);
+            }
         }
-        else
+        catch (Exception ex)
         {
-            await Application.Current.Dispatcher.InvokeAsync(BlankWhiteboardBanner.Register);
-            await BlankWhiteboardSyncGuard.RegisterAsync();
+            Log.Error("悬浮窗增强插件初始化失败", ex);
         }
     }
 }

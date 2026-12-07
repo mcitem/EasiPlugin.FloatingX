@@ -1,4 +1,4 @@
-本项目由 OpenAI / GPT 6.1 Sol 辅助开发。
+本项目由 [`gpt-6.1-sol`, `gemini-4-neon`] 辅助开发。
 
 # EasiPlugin.FloatingX
 

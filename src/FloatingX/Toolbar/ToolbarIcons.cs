@@ -1,18 +1,16 @@
 using System;
-using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Windows;
-using System.Windows.Markup;
 using System.Windows.Media;
 using Cvte.EasiNote.UI.DesktopMode;
+using Cvte.IO;
 
 namespace FloatingX;
 
 // 设置页与原生桌面工具栏读取同一份几何图标和浮球标志。
 internal sealed class ToolbarIcons
 {
-    // Nonzero fill keeps each slider knob solid where it overlaps its track.
+    // 非零填充可使每个滑块旋钮在与轨道重叠处保持实心。
     internal const string SettingsPath = "F1 M 3,5 H 21 V 7 H 3 Z M 3,11 H 21 V 13 H 3 Z M 3,17 H 21 V 19 H 3 Z M 7,3 H 11 V 9 H 7 Z M 14,9 H 18 V 15 H 14 Z M 6,15 H 10 V 21 H 6 Z";
 
     private readonly FrameworkElement _scope;
@@ -55,9 +53,9 @@ internal sealed class ToolbarIcons
                     Source = new Uri("/EasiNote.UI;component/DesktopMode/PerformanceDesktopMode_/Business/DesktopResources/Image.DesktopToolBar.xaml", UriKind.Relative)
                 };
             }
-            catch (Exception ex) when (ex is IOException or XamlParseException)
+            catch (Exception ex)
             {
-                Trace.TraceWarning("无法读取原生浮球图标：{0}", ex);
+                Log.Error("无法读取原生浮球图标，将使用内置图标回退", ex);
             }
         }
         return _nativeIcons?.Contains(key) == true ? _nativeIcons[key] : null;

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -8,7 +7,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Cvte.EasiNote.UI.DesktopMode;
-using Cvte.Paint.Framework;
+using Cvte.IO;
 using Cvte.Paint.Inks;
 
 namespace FloatingX;
@@ -66,7 +65,17 @@ internal sealed class PresentationInk
 
         _stopped = true;
         _input.PresentationChanged -= RequestRefresh;
-        _ = Task.Run(_reader.Dispose);
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                _reader.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Log.Error("释放放映页读取器失败", ex);
+            }
+        });
         _pages.Clear();
         _desktopInk = Array.Empty<Ink>();
     }
@@ -97,7 +106,7 @@ internal sealed class PresentationInk
         }
         catch (Exception ex)
         {
-            Trace.TraceError("无法切换放映页笔迹：{0}", ex);
+            Log.Error("无法切换放映页笔迹", ex);
             Stop();
         }
         finally
@@ -159,7 +168,13 @@ internal sealed class PresentationInk
 
     private void SwitchInk(PresentationPage? nextPage)
     {
-        var slide = _board.InkBoard.Slides[0];
+        var slides = _board.InkBoard?.Slides;
+        if (slides == null || slides.Count == 0)
+        {
+            return;
+        }
+
+        var slide = slides[0];
         Ink[] current = slide.Elements.OfType<Ink>().ToArray();
         Ink[] next = nextPage is { } key
             ? _pages.GetValueOrDefault(key, Array.Empty<Ink>())
@@ -173,8 +188,16 @@ internal sealed class PresentationInk
         catch
         {
             // 宿主批量加入元素可能部分成功，恢复切换前的原生笔画。
-            slide.RemoveAll<Ink>();
-            slide.Add(current);
+            try
+            {
+                slide.RemoveAll<Ink>();
+                slide.Add(current);
+            }
+            catch (Exception restoreEx)
+            {
+                Log.Error("恢复切换前的原生笔迹失败", restoreEx);
+            }
+
             throw;
         }
 

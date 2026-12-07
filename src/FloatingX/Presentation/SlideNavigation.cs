@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;
+using Cvte.IO;
 using Microsoft.CSharp.RuntimeBinder;
 using Microsoft.Win32.SafeHandles;
 
@@ -32,8 +32,8 @@ internal static class SlideNavigation
     internal sealed class PageReader : IDisposable
     {
         private static readonly Guid ApplicationEvents = new("914934c2-5a91-11cf-8700-00aa0060263b");
-        // EApplication: SlideShowBegin, SlideShowNextSlide, SlideShowEnd,
-        // SlideShowOnNext, SlideShowOnPrevious.
+        // EApplication 放映事件：SlideShowBegin、SlideShowNextSlide、SlideShowEnd、
+        // SlideShowOnNext、SlideShowOnPrevious。
         private static readonly int[] ShowEvents = { 2011, 2013, 2014, 2023, 2024 };
         private readonly object _gate = new();
         private readonly StringBuilder _titleBuffer = new(1024);
@@ -106,7 +106,7 @@ internal static class SlideNavigation
                 }
                 catch (Exception ex) when (IsAutomationFailure(ex) || ex is InvalidOperationException or ArgumentException)
                 {
-                    Trace.TraceWarning("无法订阅放映事件 {0}：{1}", eventId, ex.Message);
+                    Log.Warn($"无法订阅放映事件 {eventId}：{ex.Message}");
                 }
             }
         }
@@ -132,7 +132,7 @@ internal static class SlideNavigation
                     }
                     catch (Exception ex) when (IsAutomationFailure(ex) || ex is InvalidOperationException or ArgumentException)
                     {
-                        Trace.TraceWarning("无法解除放映事件 {0}：{1}", eventId, ex.Message);
+                        Log.Warn($"无法解除放映事件 {eventId}：{ex.Message}");
                     }
                 }
 
@@ -300,7 +300,7 @@ internal static class SlideNavigation
         {
             if (next.HasValue)
             {
-                Trace.TraceWarning("{0} 整页翻页不可用：{1}", progId, ex);
+                Log.Warn($"{progId} 整页翻页不可用：{ex}");
             }
         }
         finally

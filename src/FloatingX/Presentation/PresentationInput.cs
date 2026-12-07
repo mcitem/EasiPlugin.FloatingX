@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Cvte.IO;
 using Forms = System.Windows.Forms;
 using static FloatingX.WindowEvents;
 
@@ -44,7 +45,11 @@ internal sealed class PresentationInput : IDisposable
             _foregroundChanged, 0, 0, 0);
         if (_hook == IntPtr.Zero)
         {
-            Trace.TraceWarning("无法跟踪前台放映窗口。");
+            Log.Warn("无法跟踪前台放映窗口。");
+        }
+        if (_visibilityHook == IntPtr.Zero)
+        {
+            Log.Warn("无法跟踪放映窗口可见性变化。");
         }
 
         RememberForeground(GetForegroundWindow());
@@ -77,7 +82,7 @@ internal sealed class PresentationInput : IDisposable
         await WaitForForegroundAsync(presentation.Handle);
         if (!IsCurrentTarget(presentation))
         {
-            Trace.TraceWarning("放映窗口未获得键盘焦点。");
+            Log.Warn("放映窗口未获得键盘焦点。");
             return;
         }
 
@@ -94,7 +99,7 @@ internal sealed class PresentationInput : IDisposable
                 return;
             }
 
-            Trace.TraceInformation("整页翻页接口不可用，改用方向键。");
+            Log.Info("整页翻页接口不可用，改用方向键。");
         }
 
         var events = new[] { CreateKey(key, ExtendedKey), CreateKey(key, ExtendedKey | KeyUp) };
@@ -106,7 +111,7 @@ internal sealed class PresentationInput : IDisposable
 
         if (sent != events.Length)
         {
-            Trace.TraceWarning("方向键输入发送不完整：{0}", sent);
+            Log.Warn($"方向键输入发送不完整：{sent}");
         }
 
         PresentationChanged?.Invoke();
@@ -152,15 +157,23 @@ internal sealed class PresentationInput : IDisposable
     private void OnForegroundChanged(IntPtr hook, uint eventType, IntPtr window,
         int objectId, int childId, uint eventThread, uint eventTime)
     {
-        if (eventType == ForegroundEvent && window == GetForegroundWindow())
+        try
         {
-            RememberForeground(window);
-            ForegroundChanged?.Invoke(window);
+            if (eventType == ForegroundEvent && window == GetForegroundWindow())
+            {
+                RememberForeground(window);
+                ForegroundChanged?.Invoke(window);
+            }
+            else if (objectId == 0 && childId == 0 && window == _target?.Handle &&
+                     (eventType == ObjectDestroy || eventType == ObjectHide) && CurrentWindow == null)
+            {
+                SetTarget(null);
+            }
         }
-        else if (objectId == 0 && childId == 0 && window == _target?.Handle &&
-                 (eventType == ObjectDestroy || eventType == ObjectHide) && CurrentWindow == null)
+        catch (Exception ex)
         {
-            SetTarget(null);
+            // 托管异常不得穿透 Native WinEventHook 回调边界。
+            Log.Error("处理前台放映窗口变化回调失败", ex);
         }
     }
 
